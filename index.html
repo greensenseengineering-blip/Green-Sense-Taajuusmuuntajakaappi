@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="fi" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Green Sense - Ultimate Taajuusmuuntajakaappi SCADA & Digital Twin v4.0</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        industrial: {
+                            950: '#04070f',
+                            900: '#090e1a',
+                            850: '#0f172a',
+                            800: '#1e293b',
+                            700: '#334155'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts Inter & Share Tech Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <!-- Chart.js for real-time telemetry -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #04070f;
+            color: #f3f4f6;
+        }
+        .digital-font {
+            font-family: 'Share Tech Mono', monospace;
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090e1a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+        .led-glow {
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.7);
+        }
+        .led-glow-red {
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.7);
+        }
+        .panel-glass {
+            background: rgba(9, 14, 26, 0.9);
+            backdrop-filter: blur(16px);
+        }
+        .wire-flow {
+            stroke-dasharray: 8;
+            animation: dash 1s linear infinite;
+        }
+        @keyframes dash {
+            to {
+                stroke-dashoffset: -16;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-emerald-500 selection:text-white">
+
+    <header class="bg-industrial-900 border-b border-emerald-500/30 sticky top-0 z-50 shadow-2xl">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/50 flex items-center justify-center text-emerald-400 font-extrabold text-xl led-glow">
+                    GS
+                </div>
+                <div>
+                    <h1 class="font-bold text-base md:text-lg tracking-wide text-white flex items-center gap-2">
+                        GREEN SENSE <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-mono">SCADA v4.0 ULTIMATE</span>
+                    </h1>
+                    <p class="text-xs text-gray-400" id="headerSubtitle">Siemens SINAMICS V20 + LOGO! 8.4 Digital Twin</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center flex-wrap gap-2.5">
+                <button onclick="toggleLanguage()" id="langBtn" class="px-3 py-2 text-xs font-medium rounded-lg bg-industrial-800 hover:bg-industrial-700 text-gray-300 border border-industrial-700 transition flex items-center gap-2">
+                    <i class="fa-solid fa-globe text-emerald-400"></i> <span id="langText">EN / FI</span>
+                </button>
+                <button onclick="toggleAudio()" id="audioBtn" class="px-3 py-2 text-xs font-medium rounded-lg bg-industrial-800 hover:bg-industrial-700 text-gray-300 border border-industrial-700 transition flex items-center gap-2">
+                    <i class="fa-solid fa-volume-xmark text-gray-400" id="audioIcon"></i> <span id="audioLabel">Äänet: Pois</span>
+                </button>
+                <button onclick="openModal('specsModal')" class="px-3 py-2 text-xs font-medium rounded-lg bg-industrial-800 hover:bg-industrial-700 text-gray-200 border border-industrial-700 transition flex items-center gap-2">
+                    <i class="fa-solid fa-file-lines text-emerald-400"></i> <span id="specsBtnLbl">Tekniset Tiedot</span>
+                </button>
+                <button onclick="openModal('schemaModal')" class="px-3 py-2 text-xs font-medium rounded-lg bg-industrial-800 hover:bg-industrial-700 text-gray-200 border border-industrial-700 transition flex items-center gap-2">
+                    <i class="fa-solid fa-project-diagram text-emerald-400"></i> <span id="schemaBtnLbl">Kytkentäkaavio</span>
+                </button>
+                <button onclick="openModal('contactModal')" class="px-3.5 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-2 shadow-[0_0_15px_rgba(16,185,129,0.4)]">
+                    <i class="fa-solid fa-cart-shopping"></i> <span id="orderBtnLbl">Pyydä tarjous (3 950 €)</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl mx-auto w-full p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- Left Column: Controls & Digital Twin Controls (5 cols) -->
+        <div class="lg:col-span-5 space-y-5">
+            
+            <!-- System Status & Master Switch -->
+            <div class="panel-glass border border-industrial-800 rounded-2xl p-5 shadow-xl relative overflow-hidden">
+                <div class="absolute top-0 right-0 w-36 h-36 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none"></div>
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-emerald-400 flex items-center gap-2">
+                        <i class="fa-solid fa-gauge-high"></i> <span id="masterTitle">Pääsyöttö & Järjestelmän Tila</span>
+                    </h2>
+                    <span id="systemStatusBadge" class="px-2.5 py-1 rounded-full text-xs font-medium bg-red-500/20 text-red-400 border border-red-500/30 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span> <span id="statusOffLbl">Sähköt Pois (0V)</span>
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <div class="bg-industrial-950/80 p-3 rounded-xl border border-industrial-800">
+                        <span class="text-[11px] text-gray-400 block mb-1" id="voltageLbl">Syöttöjännite (L1-L3)</span>
+                        <span id="voltageDisplay" class="text-base font-bold text-white digital-font">0.0 V AC</span>
+                        <span class="text-[10px] text-gray-500 block mt-0.5">TN-S / 50 Hz</span>
+                    </div>
+                    <div class="bg-industrial-950/80 p-3 rounded-xl border border-industrial-800">
+                        <span class="text-[11px] text-gray-400 block mb-1" id="tempLbl">Kaapin Sisälämpötila</span>
+                        <span id="tempDisplay" class="text-base font-bold text-white digital-font">20.5 °C</span>
+                        <span id="fanStatusLabel" class="text-[10px] text-gray-400 block mt-0.5">Puhallin: Seis</span>
+                    </div>
+                </div>
+
+                <!-- Master Controls -->
+                <div class="space-y-3 pt-3 border-t border-industrial-800">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-medium text-gray-300" id="mainSwitchLbl">Pääkytkin Q1 (Syöttö)</span>
+                        <button id="mainSwitchBtn" onclick="toggleMainSwitch()" class="px-4 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-2 bg-red-600/30 text-red-400 border border-red-500/40">
+                            <i class="fa-solid fa-power-off"></i> <span id="mainSwitchText">OFF (0)</span>
+                        </button>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-medium text-gray-300" id="remoteLbl">Etävalvonta (Siemens LOGO! 8 Cloud)</span>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="remoteControlToggle" onchange="toggleRemote()" class="sr-only peer">
+                            <div class="w-9 h-5 bg-industrial-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+                        </label>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-medium text-gray-300" id="fanControlLbl">Puhallin / Suodatin (IP54)</span>
+                        <button id="fanBtn" onclick="toggleFan()" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-industrial-800 text-gray-400 border border-industrial-700 transition">
+                            AUTOMAATTINEN
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Inverter Frequency & Motor Control -->
+            <div class="panel-glass border border-industrial-800 rounded-2xl p-5 shadow-xl">
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-emerald-400 flex items-center gap-2">
+                        <i class="fa-solid fa-sliders"></i> <span id="inverterPanelTitle">Siemens SINAMICS V20 Ohjaus</span>
+                    </h2>
+                    <span id="invModeBadge" class="text-[10px] px-2 py-0.5 rounded bg-industrial-800 text-gray-300 font-mono">Lokaali / BOP</span>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-gray-300" id="freqSettingLbl">Taajuusasetus (Hz)</span>
+                            <span id="freqValue" class="digital-font text-emerald-400 font-bold text-sm">0.0 Hz</span>
+                        </div>
+                        <input type="range" id="freqSlider" min="0" max="60" step="0.5" value="0" oninput="updateFrequency(this.value)" class="w-full accent-emerald-500 bg-industrial-800 rounded-lg h-2 cursor-pointer">
+                        <div class="flex justify-between text-[10px] text-gray-500 mt-1">
+                            <span>0 Hz</span><span>30 Hz (Nom)</span><span>60 Hz (Max)</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-gray-300" id="motorSpeedLbl">Moottorin Nopeus & Kuorma</span>
+                            <span id="rpmValue" class="digital-font text-white font-bold text-sm">0 RPM</span>
+                        </div>
+                        <div class="w-full bg-industrial-950 h-2.5 rounded-full overflow-hidden border border-industrial-800">
+                            <div id="rpmBar" class="bg-emerald-500 h-full w-0 transition-all duration-200"></div>
+                        </div>
+                    </div>
+
+                    <!-- Inverter Operation Buttons -->
+                    <div class="grid grid-cols-3 gap-2 pt-1">
+                        <button onclick="setInverterState('RUN')" id="runBtn" class="py-2.5 px-3 bg-industrial-800 text-gray-300 hover:bg-industrial-700 rounded-xl text-xs font-bold transition flex flex-col items-center gap-1 border border-industrial-700">
+                            <i class="fa-solid fa-play text-emerald-400"></i> RUN
+                        </button>
+                        <button onclick="setInverterState('JOG')" id="jogBtn" class="py-2.5 px-3 bg-industrial-800 text-gray-300 hover:bg-industrial-700 rounded-xl text-xs font-bold transition flex flex-col items-center gap-1 border border-industrial-700">
+                            <i class="fa-solid fa-forward text-blue-400"></i> JOG (10Hz)
+                        </button>
+                        <button onclick="setInverterState('STOP')" id="stopBtn" class="py-2.5 px-3 bg-industrial-800 text-gray-300 hover:bg-industrial-700 rounded-xl text-xs font-bold transition flex flex-col items-center gap-1 border border-industrial-700">
+                            <i class="fa-solid fa-stop text-red-400"></i> STOP
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Fault Simulator & Diagnostics -->
+            <div class="panel-glass border border-industrial-800 rounded-2xl p-5 shadow-xl">
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-amber-400 flex items-center gap-2">
+                        <i class="fa-solid fa-triangle-exclamation"></i> <span id="faultPanelTitle">Vika- ja Suojadiagnostiikka</span>
+                    </h2>
+                    <span class="text-[10px] text-gray-400 font-mono">HMI Vikaloki</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="triggerFault('overload')" class="p-2.5 bg-industrial-950/80 hover:bg-industrial-800 border border-industrial-800 rounded-xl text-left transition flex items-center gap-2.5">
+                        <i class="fa-solid fa-bolt text-amber-400 text-base"></i>
+                        <div>
+                            <span class="text-xs text-white block font-medium" id="fault1Title">Ylikuorma</span>
+                            <span class="text-[10px] text-gray-400">F3001 Laukaisu</span>
+                        </div>
+                    </button>
+                    <button onclick="triggerFault('overheat')" class="p-2.5 bg-industrial-950/80 hover:bg-industrial-800 border border-industrial-800 rounded-xl text-left transition flex items-center gap-2.5">
+                        <i class="fa-solid fa-temperature-high text-red-400 text-base"></i>
+                        <div>
+                            <span class="text-xs text-white block font-medium" id="fault2Title">Ylilämpö</span>
+                            <span class="text-[10px] text-gray-400">> 45 °C hälytys</span>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Energy & Efficiency Analytics -->
+            <div class="panel-glass border border-industrial-800 rounded-2xl p-5 shadow-xl">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-emerald-400 flex items-center gap-2 mb-3">
+                    <i class="fa-solid fa-leaf"></i> <span id="energyTitle">Energianseuranta & Säästöt</span>
+                </h2>
+                <div class="grid grid-cols-2 gap-3 text-center">
+                    <div class="bg-industrial-950/80 p-3 rounded-xl border border-industrial-800">
+                        <span class="text-[11px] text-gray-400 block mb-1" id="powerLbl">Hetkellinen Teho</span>
+                        <span id="powerKw" class="digital-font text-base font-bold text-emerald-400">0.00 kW</span>
+                    </div>
+                    <div class="bg-industrial-950/80 p-3 rounded-xl border border-industrial-800">
+                        <span class="text-[11px] text-gray-400 block mb-1" id="savingsLbl">Vuosisäästö (arvio)</span>
+                        <span id="savingsEur" class="digital-font text-base font-bold text-white">1 420 €</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Right Column: Interactive Electrical Cabinet Inspector & Chart (7 cols) -->
+        <div class="lg:col-span-7 space-y-5">
+            <div class="panel-glass border border-industrial-800 rounded-2xl p-5 shadow-xl relative">
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h2 class="text-xs font-semibold uppercase tracking-wider text-white flex items-center gap-2">
+                            <i class="fa-solid fa-box-open text-emerald-400"></i> <span id="cabinetModelTitle">Pieni Taajuusmuuntajakaappi (600x400x250 IP54)</span>
+                        </h2>
+                        <p class="text-xs text-gray-400" id="cabinetSubTitle">Klikkaa komponentteja nähdäksesi kytkennät ja datalehdet</p>
+                    </div>
+                    <span class="text-xs px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-medium font-mono">
+                        RAL 7035
+                    </span>
+                </div>
+
+                <!-- Cabinet Visual Mockup with Interactive Hotspots -->
+                <div class="bg-industrial-950 rounded-xl p-4 border border-industrial-800 relative overflow-hidden flex flex-col items-center">
+                    
+                    <!-- Cabinet Status Banner -->
+                    <div class="w-full bg-industrial-900 border border-industrial-800 rounded-lg p-3 mb-4 flex flex-wrap justify-between items-center text-xs">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-red-500" id="cabinetStatusDot"></span>
+                            <span class="text-gray-300 font-medium" id="componentStatusText">Kaappi jännitteetön. Kytke pääkytkin (Q1) aloittaaksesi.</span>
+                        </div>
+                        <div class="text-emerald-400 font-mono font-bold" id="panelScreenVal">0.0 Hz / OFF</div>
+                    </div>
+
+                    <!-- Component Grid Layout representing Cabinet Interior -->
+                    <div class="w-full grid grid-cols-1 md:grid-cols-2 gap-4">
+                        
+                        <!-- Inverter (SINAMICS V20) -->
+                        <div onclick="selectComponent('inverter')" class="bg-industrial-900 hover:bg-industrial-850 border border-emerald-500/30 hover:border-emerald-500 rounded-xl p-4 cursor-pointer transition relative group">
+                            <div class="absolute top-2 right-2 text-[10px] bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded font-mono">Siemens V20</div>
+                            <div class="flex items-center gap-3">
+                                <div class="w-11 h-11 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 text-lg group-hover:scale-105 transition">
+                                    <i class="fa-solid fa-microchip"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-xs md:text-sm font-bold text-white">Siemens SINAMICS V20</h3>
+                                    <p class="text-[11px] text-gray-400" id="invDescCard">Taajuusmuuntaja (0.37 - 4.0kW)</p>
+                                    <span id="inverterStateBadge" class="inline-block mt-1 text-[10px] px-2 py-0.5 rounded bg-industrial-800 text-gray-300">Pois päältä</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Switchgear & Protections -->
+                        <div onclick="selectComponent('switchgear')" class="bg-industrial-900 hover:bg-industrial-850 border border-industrial-800 hover:border-industrial-700 rounded-xl p-4 cursor-pointer transition relative group">
+                            <div class="absolute top-2 right-2 text-[10px] bg-industrial-800 text-gray-300 px-2 py-0.5 rounded font-mono">MCB / Turva</div>
+                            <div class="flex items-center gap-3">
+                                <div class="w-11 h-11 rounded-lg bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400 text-lg group-hover:scale-105 transition">
+                                    <i class="fa-solid fa-toggle-on"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-xs md:text-sm font-bold text-white" id="swTitleCard">Pääkytkin & Moottorisuoja</h3>
+                                    <p class="text-[11px] text-gray-400" id="swDescCard">Ylikuorma- ja oikosulkusuojaus</p>
+                                    <span class="inline-block mt-1 text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400">IP54 Kotelointi</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- PLC LOGO! 8 -->
+                        <div onclick="selectComponent('plc')" class="bg-industrial-900 hover:bg-industrial-850 border border-industrial-800 hover:border-industrial-700 rounded-xl p-4 cursor-pointer transition relative group">
+                            <div class="absolute top-2 right-2 text-[10px] bg-industrial-800 text-gray-300 px-2 py-0.5 rounded font-mono">LOGO! 8</div>
+                            <div class="flex items-center gap-3">
+                                <div class="w-11 h-11 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 text-lg group-hover:scale-105 transition">
+                                    <i class="fa-solid fa-brain"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-xs md:text-sm font-bold text-white">Siemens LOGO! 8 PLC</h3>
+                                    <p class="text-[11px] text-gray-400" id="plcDescCard">Logiikka, I/O & HMI näyttö</p>
+                                    <span class="inline-block mt-1 text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400" id="plcStatusText">Etävalvonta: Valmis</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Door Equipment & Fan -->
+                        <div onclick="selectComponent('door')" class="bg-industrial-900 hover:bg-industrial-850 border border-industrial-800 hover:border-industrial-700 rounded-xl p-4 cursor-pointer transition relative group">
+                            <div class="absolute top-2 right-2 text-[10px] bg-industrial-800 text-gray-300 px-2 py-0.5 rounded font-mono">IP54 Tuuletin</div>
+                            <div class="flex items-center gap-3">
+                                <div class="w-11 h-11 rounded-lg bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400 text-lg group-hover:scale-105 transition">
+                                    <i class="fa-solid fa-fan" id="fanIconVisual"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-xs md:text-sm font-bold text-white" id="doorTitleCard">Ovituuletin & Suodatin</h3>
+                                    <p class="text-[11px] text-gray-400" id="doorDescCard">Lämpötilaohjattu poistoilma</p>
+                                    <span class="inline-block mt-1 text-[10px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-300" id="doorBadgeTxt">Lämpötila OK</span>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- Component Details Card Box -->
+                    <div id="componentDetailBox" class="mt-4 w-full bg-industrial-900 border border-emerald-500/30 rounded-xl p-4 text-xs transition-all">
+                        <div class="flex justify-between items-start mb-2">
+                            <h4 id="detailTitle" class="font-bold text-white text-sm flex items-center gap-2">
+                                <i class="fa-solid fa-circle-info text-emerald-400"></i> Siemens SINAMICS V20 Taajuusmuuntaja
+                            </h4>
+                            <span class="text-gray-400 text-[10px]" id="selectedCompLbl">Valittu komponentti</span>
+                        </div>
+                        <p id="detailDesc" class="text-gray-300 leading-relaxed">
+                            Kompakti ja luotettava taajuusmuuntaja moottoreiden nopeuden portaattomaan säätöön. Sisäänrakennettu ECO-tila optimoi tehonkulutuksen osakuormalla.
+                        </p>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- Real-time Telemetry Chart -->
+            <div class="panel-glass border border-industrial-800 rounded-2xl p-5 shadow-xl">
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-emerald-400 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-line"></i> <span id="chartTitle">Reaaliaikainen Telemetria (Taajuus vs. Virta)</span>
+                    </h2>
+                    <span class="text-[10px] text-gray-400 font-mono">Päivitys 1s</span>
+                </div>
+                <div class="h-48 w-full bg-industrial-950 rounded-xl p-2 border border-industrial-800">
+                    <canvas id="telemetryChart"></canvas>
+                </div>
+            </div>
+
+            <!-- AI Assistant Panel -->
+            <div class="panel-glass border border-emerald-500/30 rounded-2xl p-5 shadow-xl relative overflow-hidden">
+                <div class="absolute top-0 right-0 w-40 h-40 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-emerald-400 flex items-center gap-2">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> <span id="aiPanelTitle">Green Sense AI - Asiantuntija & Diagnostiikka</span>
+                    </h2>
+                    <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-mono">Gemini 3 Flash</span>
+                </div>
+                <p class="text-xs text-gray-400 mb-3" id="aiDescTxt">Kysy sähkösuunnittelusta, parametreistä, EMC-suojauksesta tai pyydä tekoälyä analysoimaan nykyinen simulaation tila.</p>
+                
+                <div class="bg-industrial-950 border border-industrial-800 rounded-xl p-3 mb-3 h-36 overflow-y-auto text-xs space-y-2" id="aiChatLog">
+                    <div class="text-emerald-400/90 bg-emerald-500/10 p-2.5 rounded-lg border border-emerald-500/20">
+                        <strong id="aiGreetingName">Green Sense AI:</strong> <span id="aiGreetingTxt">Terve! Olen sähkötekniikan tekoälyavustajasi. Valvoin kaapin lämpötiloja, virtoja ja taajuutta reaaliajassa. Miten voin auttaa projektissasi?</span>
+                    </div>
+                </div>
+
+                <div class="flex gap-2">
+                    <input type="text" id="aiInput" placeholder="Esim. Miten säädän kiihdytysaikaa tai optimoin hyötysuhteen?" onkeypress="if(event.key==='Enter') sendAiQuery()" class="flex-grow bg-industrial-800 border border-industrial-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                    <button onclick="sendAiQuery()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-[0_0_10px_rgba(16,185,129,0.3)]">
+                        <i class="fa-solid fa-paper-plane"></i> <span id="sendBtnTxt">Lähetä</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Specs Modal -->
+    <div id="specsModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-industrial-900 border border-industrial-800 rounded-2xl max-w-xl w-full p-6 shadow-2xl relative">
+            <button onclick="closeModal('specsModal')" class="absolute top-4 right-4 text-gray-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            <h3 class="text-base font-bold text-white mb-4 flex items-center gap-2">
+                <i class="fa-solid fa-file-lines text-emerald-400"></i> <span id="specsModalTitle">Tekniset Tiedot – Green Sense Pieni Kaappi</span>
+            </h3>
+            <ul class="space-y-3 text-sm text-gray-300 divide-y divide-industrial-800">
+                <li class="flex justify-between pt-2"><span id="spec1Lbl">Syöttöjännite:</span> <strong class="text-white">3 x 400 V AC ±10%, 50/60 Hz</strong></li>
+                <li class="flex justify-between pt-2"><span id="spec2Lbl">Moottoriteho alue:</span> <strong class="text-white">0.37 – 4.0 kW</strong></li>
+                <li class="flex justify-between pt-2"><span id="spec3Lbl">Taajuusmuuntaja:</span> <strong class="text-white">Siemens SINAMICS V20</strong></li>
+                <li class="flex justify-between pt-2"><span id="spec4Lbl">Logiikka & HMI:</span> <strong class="text-white">Siemens LOGO! 8.4</strong></li>
+                <li class="flex justify-between pt-2"><span id="spec5Lbl">Suojausluokka:</span> <strong class="text-white">IP54 (pöly- ja roiskevesisuojattu)</strong></li>
+                <li class="flex justify-between pt-2"><span id="spec6Lbl">Rakenne / Väri:</span> <strong class="text-white">Pulverimaalattu teräs, RAL 7035</strong></li>
+                <li class="flex justify-between pt-2"><span id="spec7Lbl">Mitat (K x L x S):</span> <strong class="text-white">600 x 400 x 250 mm</strong></li>
+            </ul>
+            <div class="mt-6 flex justify-end">
+                <button onclick="closeModal('specsModal')" class="px-4 py-2 bg-industrial-800 hover:bg-industrial-700 text-white rounded-lg text-xs font-semibold" id="closeBtn1">Sulje</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Schema Modal -->
+    <div id="schemaModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-industrial-900 border border-industrial-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative">
+            <button onclick="closeModal('schemaModal')" class="absolute top-4 right-4 text-gray-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            <h3 class="text-base font-bold text-white mb-3 flex items-center gap-2">
+                <i class="fa-solid fa-project-diagram text-emerald-400"></i> <span id="schemaModalTitle">Kytkentäkaavio & Arkkitehtuuri</span>
+            </h3>
+            <p class="text-xs text-gray-400 mb-4" id="schemaModalDesc">Periaatekaavio osoittaa L1-L3 pääsyötön, varokekytkimen, Siemens V20 tehopuolen ja LOGO! I/O-ohjauksen.</p>
+            <div class="bg-industrial-950 p-4 rounded-xl border border-industrial-800 flex flex-col items-center justify-center text-center">
+                <div class="grid grid-cols-3 gap-3 w-full text-xs mb-4">
+                    <div class="bg-industrial-900 p-3 rounded-lg border border-industrial-800">
+                        <span class="text-emerald-400 font-bold block mb-1">L1, L2, L3, N, PE</span>
+                        <span class="text-gray-400" id="schCol1">Pääsyöttö 400V</span>
+                    </div>
+                    <div class="bg-industrial-900 p-3 rounded-lg border border-industrial-800">
+                        <span class="text-emerald-400 font-bold block mb-1">Siemens V20</span>
+                        <span class="text-gray-400" id="schCol2">U, V, W -> Moottorille</span>
+                    </div>
+                    <div class="bg-industrial-900 p-3 rounded-lg border border-industrial-800">
+                        <span class="text-emerald-400 font-bold block mb-1">LOGO! 8 I/O</span>
+                        <span class="text-gray-400" id="schCol3">Anturit & Hälytykset</span>
+                    </div>
+                </div>
+                <div class="text-xs text-emerald-400 font-mono bg-emerald-500/10 p-2.5 rounded-lg border border-emerald-500/20 w-full" id="schStandardNotice">
+                    ✓ Täyttää SFS-EN 60204-1 koneturvallisuus- ja sähköstandardit.
+                </div>
+            </div>
+            <div class="mt-6 flex justify-end">
+                <button onclick="closeModal('schemaModal')" class="px-4 py-2 bg-industrial-800 hover:bg-industrial-700 text-white rounded-lg text-xs font-semibold" id="closeBtn2">Sulje</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contact Modal -->
+    <div id="contactModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-industrial-900 border border-industrial-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+            <button onclick="closeModal('contactModal')" class="absolute top-4 right-4 text-gray-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            <h3 class="text-base font-bold text-white mb-2 flex items-center gap-2">
+                <i class="fa-solid fa-cart-shopping text-emerald-400"></i> <span id="contactModalTitle">Pyydä tarjous / Tilaa</span>
+            </h3>
+            <p class="text-xs text-gray-400 mb-4" id="contactModalDesc">Green Sense Pieni Taajuusmuuntajakaappi (Hinta: <strong class="text-white">3 950 €</strong> alv 0%). Toimitusaika 3–5 viikkoa.</p>
+            
+            <form onsubmit="handleOrderSubmit(event)" class="space-y-3">
+                <div>
+                    <label class="block text-xs text-gray-300 mb-1" id="formNameLbl">Yritys / Nimi</label>
+                    <input type="text" required placeholder="Esim. Teollisuus Oy" class="w-full bg-industrial-800 border border-industrial-700 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-300 mb-1" id="formEmailLbl">Sähköposti</label>
+                    <input type="email" required placeholder="etunimi.sukunimi@yritys.fi" class="w-full bg-industrial-800 border border-industrial-700 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-300 mb-1" id="formPhoneLbl">Puhelinnumero</label>
+                    <input type="text" required placeholder="+358 40 123 4567" class="w-full bg-industrial-800 border border-industrial-700 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+                </div>
+                <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition shadow-[0_0_15px_rgba(16,185,129,0.4)] mt-2" id="formSubmitBtn">
+                    Lähetä virallinen tarjouspyyntö
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Simulation State
+        let currentLang = 'fi';
+        let isMainOn = false;
+        let inverterState = 'STOP'; // STOP, RUN, JOG
+        let currentFreq = 0.0;
+        let isRemote = false;
+        let isFanOn = false;
+        let activeFault = null;
+        let audioEnabled = false;
+        let audioCtx = null;
+        let oscillator = null;
+        let gainNode = null;
+
+        // Multilingual Dictionary
+        const dict = {
+            fi: {
+                headerSubtitle: "Siemens SINAMICS V20 + LOGO! 8.4 Digital Twin",
+                langText: "FI / EN",
+                audioOff: "Äänet: Pois",
+                audioOn: "Äänet: Päällä",
+                specsBtn: "Tekniset Tiedot",
+                schemaBtn: "Kytkentäkaavio",
+                orderBtn: "Pyydä tarjous (3 950 €)",
+                masterTitle: "Pääsyöttö & Järjestelmän Tila",
+                statusOff: "Sähköt Pois (0V)",
+                statusOn: "Jännite Kytketty (400V)",
+                voltageLbl: "Syöttöjännite (L1-L3)",
+                tempLbl: "Kaapin Sisälämpötila",
+                fanSeis: "Puhallin: Seis",
+                fanAuto: "Puhallin: Auto",
+                fanRun: "Puhallin: Käynnissä",
+                mainSwitchLbl: "Pääkytkin Q1 (Syöttö)",
+                remoteLbl: "Etävalvonta (Siemens LOGO! 8 Cloud)",
+                fanControlLbl: "Puhallin / Suodatin (IP54)",
+                inverterPanelTitle: "Siemens SINAMICS V20 Ohjaus",
+                localMode: "Lokaali / BOP",
+                remoteMode: "Etäohjaus / Cloud",
+                freqSettingLbl: "Taajuusasetus (Hz)",
+                motorSpeedLbl: "Moottorin Nopeus & Kuorma",
+                faultPanelTitle: "Vika- ja Suojadiagnostiikka",
+                fault1Title: "Ylikuorma",
+                fault2Title: "Ylilämpö",
+                energyTitle: "Energianseuranta & Säästöt",
+                powerLbl: "Hetkellinen Teho",
+                savingsLbl: "Vuosisäästö (arvio)",
+                cabinetModelTitle: "Pieni Taajuusmuuntajakaappi (600x400x250 IP54)",
+                cabinetSubTitle: "Klikkaa komponentteja nähdäksesi kytkennät ja datalehdet",
+                cabinetOffText: "Kaappi jännitteetön. Kytke pääkytkin (Q1) aloittaaksesi.",
+                cabinetOnText: "Pääkytkin Q1 suljettu. Kaappi jännitteellinen, valmiina ajoon.",
+                invDescCard: "Taajuusmuuntaja (0.37 - 4.0kW)",
+                swTitleCard: "Pääkytkin & Moottorisuoja",
+                swDescCard: "Ylikuorma- ja oikosulkusuojaus",
+                plcDescCard: "Logiikka, I/O & HMI näyttö",
+                plcReady: "Etävalvonta: Valmis",
+                plcActive: "Etävalvonta: AKTIIVINEN (Cloud)",
+                doorTitleCard: "Ovituuletin & Suodatin",
+                doorDescCard: "Lämpötilaohjattu poistoilma",
+                doorOk: "Lämpötila OK",
+                selectedCompLbl: "Valittu komponentti",
+                chartTitle: "Reaaliaikainen Telemetria (Taajuus vs. Virta)",
+                aiPanelTitle: "Green Sense AI - Asiantuntija & Diagnostiikka",
+                aiDescTxt: "Kysy sähkösuunnittelusta, parametreistä, EMC-suojauksesta tai pyydä tekoälyä analysoimaan nykyinen simulaation tila.",
+                aiGreetingName: "Green Sense AI:",
+                aiGreetingTxt: "Terve! Olen sähkötekniikan tekoälyavustajasi. Valvoin kaapin lämpötiloja, virtoja ja taajuutta reaaliajassa. Miten voin auttaa projektissasi?",
+                sendBtnTxt: "Lähetä",
+                specsModalTitle: "Tekniset Tiedot – Green Sense Pieni Kaappi",
+                spec1: "Syöttöjännite:",
+                spec2: "Moottoriteho alue:",
+                spec3: "Taajuusmuuntaja:",
+                spec4: "Logiikka & HMI:",
+                spec5: "Suojausluokka:",
+                spec6: "Rakenne / Väri:",
+                spec7: "Mitat (K x L x S):",
+                closeBtn: "Sulje",
+                schemaModalTitle: "Kytkentäkaavio & Arkkitehtuuri",
+                schemaModalDesc: "Periaatekaavio osoittaa L1-L3 pääsyötön, varokekytkimen, Siemens V20 tehopuolen ja LOGO! I/O-ohjauksen.",
+                schCol1: "Pääsyöttö 400V",
+                schCol2: "U, V, W -> Moottorille",
+                schCol3: "Anturit & Hälytykset",
+                schStandardNotice: "✓ Täyttää SFS-EN 60204-1 koneturvallisuus- ja sähköstandardit.",
+                contactModalTitle: "Pyydä tarjous / Tilaa",
+                contactModalDesc: "Green Sense Pieni Taajuusmuuntajakaappi (Hinta: 3 950 € alv 0%). Toimitusaika 3–5 viikkoa.",
+                formNameLbl: "Yritys / Nimi",
+                formEmailLbl: "Sähköposti",
+                formPhoneLbl: "Puhelinnumero",
+                formSubmitBtn: "Lähetä virallinen tarjouspyyntö"
+            },
+            en: {
+                headerSubtitle: "Siemens SINAMICS V20 + LOGO! 8.4 Digital Twin",
+                langText: "EN / FI",
+                audioOff: "Audio: Off",
+                audioOn: "Audio: On",
+                specsBtn: "Technical Specs",
+                schemaBtn: "Wiring Schema",
+                orderBtn: "Request Quote (€3,950)",
+                masterTitle: "Main Power & System Status",
+                statusOff: "Power Off (0V)",
+                statusOn: "Voltage Connected (400V)",
+                voltageLbl: "Supply Voltage (L1-L3)",
+                tempLbl: "Cabinet Internal Temp",
+                fanSeis: "Fan: Stopped",
+                fanAuto: "Fan: Auto",
+                fanRun: "Fan: Running",
+                mainSwitchLbl: "Main Switch Q1 (Supply)",
+                remoteLbl: "Remote Monitoring (Siemens LOGO! 8 Cloud)",
+                fanControlLbl: "Fan / Filter Unit (IP54)",
+                inverterPanelTitle: "Siemens SINAMICS V20 Control",
+                localMode: "Local / BOP",
+                remoteMode: "Remote / Cloud",
+                freqSettingLbl: "Frequency Ref (Hz)",
+                motorSpeedLbl: "Motor Speed & Load",
+                faultPanelTitle: "Fault & Protection Diagnostics",
+                fault1Title: "Overload",
+                fault2Title: "Overtemp",
+                energyTitle: "Energy Monitoring & Savings",
+                powerLbl: "Instantaneous Power",
+                savingsLbl: "Annual Savings (est.)",
+                cabinetModelTitle: "Compact VFD Cabinet (600x400x250 IP54)",
+                cabinetSubTitle: "Click components to view schematics and datasheets",
+                cabinetOffText: "Cabinet de-energized. Turn on main switch (Q1) to start.",
+                cabinetOnText: "Main switch Q1 closed. Cabinet energized, ready for operation.",
+                invDescCard: "Frequency Inverter (0.37 - 4.0kW)",
+                swTitleCard: "Main Switch & Motor Protection",
+                swDescCard: "Overload & Short-circuit protection",
+                plcDescCard: "Logic, I/O & HMI Display",
+                plcReady: "Remote: Ready",
+                plcActive: "Remote: ACTIVE (Cloud)",
+                doorTitleCard: "Door Fan & Filter",
+                doorDescCard: "Temperature-controlled exhaust",
+                doorBadgeTxt: "Temperature OK",
+                selectedCompLbl: "Selected Component",
+                chartTitle: "Real-time Telemetry (Frequency vs. Current)",
+                aiPanelTitle: "Green Sense AI - Expert & Diagnostics",
+                aiDescTxt: "Ask about electrical engineering, parameters, EMC shielding or ask AI to analyze current simulation state.",
+                aiGreetingName: "Green Sense AI:",
+                aiGreetingTxt: "Hello! I am your electrical engineering AI assistant. Monitoring cabinet temperatures, currents and frequency in real time. How can I help with your project?",
+                sendBtnTxt: "Send",
+                specsModalTitle: "Technical Specifications – Green Sense Compact Cabinet",
+                spec1: "Supply Voltage:",
+                spec2: "Motor Power Range:",
+                spec3: "Frequency Inverter:",
+                spec4: "Logic & HMI:",
+                spec5: "Enclosure Class:",
+                spec6: "Structure / Color:",
+                spec7: "Dimensions (H x W x D):",
+                closeBtn: "Close",
+                schemaModalTitle: "Wiring Diagram & Architecture",
+                schemaModalDesc: "Schematic diagram showing L1-L3 main supply, fuse switch, Siemens V20 power stage and LOGO! I/O control.",
+                schCol1: "Main Supply 400V",
+                schCol2: "U, V, W -> To Motor",
+                schCol3: "Sensors & Alarms",
+                schStandardNotice: "✓ Complies with SFS-EN 60204-1 machine safety and electrical standards.",
+                contactModalTitle: "Request Quote / Order",
+                contactModalDesc: "Green Sense Compact VFD Cabinet (Price: €3,950 ex VAT). Delivery time 3–5 weeks.",
+                formNameLbl: "Company / Name",
+                formEmailLbl: "Email",
+                formPhoneLbl: "Phone Number",
+                formSubmitBtn: "Send Official Quote Request"
+            }
+        };
+
+        function toggleLanguage() {
+            currentLang = currentLang === 'fi' ? 'en' : 'fi';
+            const t = dict[currentLang];
+            
+            document.getElementById('headerSubtitle').textContent = t.headerSubtitle;
+            document.getElementById('audioLabel').textContent = audioEnabled ? t.audioOn : t.audioOff;
+            document.getElementById('specsBtnLbl').textContent = t.specsBtn;
+            document.getElementById('schemaBtnLbl').textContent = t.schemaBtn;
+            document.getElementById('orderBtnLbl').textContent = t.orderBtn;
+            document.getElementById('masterTitle').textContent = t.masterTitle;
+            document.getElementById('voltageLbl').textContent = t.voltageLbl;
+            document.getElementById('tempLbl').textContent = t.tempLbl;
+            document.getElementById('mainSwitchLbl').textContent = t.mainSwitchLbl;
+            document.getElementById('remoteLbl').textContent = t.remoteLbl;
+            document.getElementById('fanControlLbl').textContent = t.fanControlLbl;
+            document.getElementById('inverterPanelTitle').textContent = t.inverterPanelTitle;
+            document.getElementById('freqSettingLbl').textContent = t.freqSettingLbl;
+            document.getElementById('motorSpeedLbl').textContent = t.motorSpeedLbl;
+            document.getElementById('faultPanelTitle').textContent = t.faultPanelTitle;
+            document.getElementById('fault1Title').textContent = t.fault1Title;
+            document.getElementById('fault2Title').textContent = t.fault2Title;
+            document.getElementById('energyTitle').textContent = t.energyTitle;
+            document.getElementById('powerLbl').textContent = t.powerLbl;
+            document.getElementById('savingsLbl').textContent = t.savingsLbl;
+            document.getElementById('cabinetModelTitle').textContent = t.cabinetModelTitle;
+            document.getElementById('cabinetSubTitle').textContent = t.cabinetSubTitle;
+            document.getElementById('invDescCard').textContent = t.invDescCard;
+            document.getElementById('swTitleCard').textContent = t.swTitleCard;
+            document.getElementById('swDescCard').textContent = t.swDescCard;
+            document.getElementById('plcDescCard').textContent = t.plcDescCard;
+            document.getElementById('doorTitleCard').textContent = t.doorTitleCard;
+            document.getElementById('doorDescCard').textContent = t.doorDescCard;
+            document.getElementById('selectedCompLbl').textContent = t.selectedCompLbl;
+            document.getElementById('chartTitle').textContent = t.chartTitle;
+            document.getElementById('aiPanelTitle').textContent = t.aiPanelTitle;
+            document.getElementById('aiDescTxt').textContent = t.aiDescTxt;
+            document.getElementById('aiGreetingName').textContent = t.aiGreetingName;
+            document.getElementById('aiGreetingTxt').textContent = t.aiGreetingTxt;
+            document.getElementById('sendBtnTxt').textContent = t.sendBtnTxt;
+            document.getElementById('specsModalTitle').textContent = t.specsModalTitle;
+            document.getElementById('spec1Lbl').textContent = t.spec1;
+            document.getElementById('spec2Lbl').textContent = t.spec2;
+            document.getElementById('spec3Lbl').textContent = t.spec3;
+            document.getElementById('spec4Lbl').textContent = t.spec4;
+            document.getElementById('spec5Lbl').textContent = t.spec5;
+            document.getElementById('spec6Lbl').textContent = t.spec6;
+            document.getElementById('spec7Lbl').textContent = t.spec7;
+            document.getElementById('closeBtn1').textContent = t.closeBtn;
+            document.getElementById('closeBtn2').textContent = t.closeBtn;
+            document.getElementById('schemaModalTitle').textContent = t.schemaModalTitle;
+            document.getElementById('schemaModalDesc').textContent = t.schemaModalDesc;
+            document.getElementById('schCol1').textContent = t.schCol1;
+            document.getElementById('schCol2').textContent = t.schCol2;
+            document.getElementById('schCol3').textContent = t.schCol3;
+            document.getElementById('schStandardNotice').textContent = t.schStandardNotice;
+            document.getElementById('contactModalTitle').textContent = t.contactModalTitle;
+            document.getElementById('contactModalDesc').textContent = t.contactModalDesc;
+            document.getElementById('formNameLbl').textContent = t.formNameLbl;
+            document.getElementById('formEmailLbl').textContent = t.formEmailLbl;
+            document.getElementById('formPhoneLbl').textContent = t.formPhoneLbl;
+            document.getElementById('formSubmitBtn').textContent = t.formSubmitBtn;
+
+            updateStatusBannerText();
+        }
+
+        function updateStatusBannerText() {
+            const t = dict[currentLang];
+            const banner = document.getElementById('componentStatusText');
+            if (!isMainOn) {
+                banner.textContent = t.cabinetOffText;
+            } else {
+                banner.textContent = t.cabinetOnText;
+            }
+        }
+
+        // Telemetry Chart Setup
+        const ctx = document.getElementById('telemetryChart').getContext('2d');
+        const telemetryChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: Array(15).fill(''),
+                datasets: [
+                    {
+                        label: 'Taajuus (Hz)',
+                        data: Array(15).fill(0),
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        borderWidth: 2,
+                        tension: 0.3,
+                        fill: true
+                    },
+                    {
+                        label: 'Virta (A)',
+                        data: Array(15).fill(0),
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'transparent',
+                        borderWidth: 2,
+                        tension: 0.3
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        grid: { color: '#1f293d' },
+                        ticks: { color: '#9ca3af', font: { size: 10 } },
+                        max: 65
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { display: false }
+                    }
+                },
+                plugins: {
+                    legend: { labels: { color: '#d1d5db', font: { size: 10 } } }
+                }
+            }
+        });
+
+        // Component Data Store
+        const componentData = {
+            fi: {
+                inverter: {
+                    title: "Siemens SINAMICS V20 Taajuusmuuntaja",
+                    desc: "Kompakti ja luotettava taajuusmuuntaja moottoreiden nopeuden portaattomaan säätöön tehoalueella 0.37 – 4.0 kW. Sisältää ECO-tilan ja PID-säätimen energiatehokkuuden maksimointiin."
+                },
+                switchgear: {
+                    title: "Pääkytkin & Moottorinsuojaus",
+                    desc: "Laadukkaat komponentit jotka takaavat turvallisen virranjakelun, oikosulku- ja ylikuormasuojauksen EN/IEC standardien mukaisesti."
+                },
+                plc: {
+                    title: "Älykäs Siemens LOGO! 8 PLC",
+                    desc: "Mahdollistaa automaation, etävalvonnan ja hälytysten hallinnan. Suunniteltu vaativiin teollisuusympäristöihin."
+                },
+                door: {
+                    title: "IP54 Ovituuletin & Dokumenttitasku",
+                    desc: "IP54 suodatinpuhallin huolehtii tehokkaasta lämmön poistosta. Oven sisätaskussa on mukana virallinen kytkentäkaavio."
+                }
+            },
+            en: {
+                inverter: {
+                    title: "Siemens SINAMICS V20 Inverter",
+                    desc: "Compact and reliable frequency inverter for stepless motor speed control in 0.37 – 4.0 kW range. Includes ECO mode and PID controller for energy efficiency."
+                },
+                switchgear: {
+                    title: "Main Switch & Motor Protection",
+                    desc: "High-quality components ensuring safe power distribution, short-circuit and overload protection according to EN/IEC standards."
+                },
+                plc: {
+                    title: "Smart Siemens LOGO! 8 PLC",
+                    desc: "Enables automation, remote monitoring and alarm management. Designed for demanding industrial environments."
+                },
+                door: {
+                    title: "IP54 Door Fan & Manual Pocket",
+                    desc: "IP54 filter fan ensures efficient thermal dissipation. The door pocket includes the official wiring diagram."
+                }
+            }
+        };
+
+        function selectComponent(key) {
+            const comp = componentData[currentLang][key];
+            if (comp) {
+                document.getElementById('detailTitle').innerHTML = `<i class="fa-solid fa-circle-info text-emerald-400"></i> ${comp.title}`;
+                document.getElementById('detailDesc').textContent = comp.desc;
+            }
+        }
+
+        function toggleMainSwitch() {
+            isMainOn = !isMainOn;
+            const btn = document.getElementById('mainSwitchBtn');
+            const txt = document.getElementById('mainSwitchText');
+            const badge = document.getElementById('systemStatusBadge');
+            const dot = document.getElementById('cabinetStatusDot');
+            const t = dict[currentLang];
+
+            if (isMainOn) {
+                btn.className = "px-4 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-2 bg-emerald-600/30 text-emerald-400 border border-emerald-500/40";
+                txt.textContent = "ON (1)";
+                badge.className = "px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5";
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> ${t.statusOn}`;
+                dot.className = "w-3 h-3 rounded-full bg-emerald-500 animate-ping";
+                document.getElementById('voltageDisplay').textContent = "400.0 V AC";
+                updateStatusBannerText();
+                startAudioMotor();
+            } else {
+                btn.className = "px-4 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-2 bg-red-600/30 text-red-400 border border-red-500/40";
+                txt.textContent = "OFF (0)";
+                badge.className = "px-2.5 py-1 rounded-full text-xs font-medium bg-red-500/20 text-red-400 border border-red-500/30 flex items-center gap-1.5";
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500"></span> ${t.statusOff}`;
+                dot.className = "w-3 h-3 rounded-full bg-red-500";
+                document.getElementById('voltageDisplay').textContent = "0.0 V AC";
+                updateStatusBannerText();
+                setInverterState('STOP');
+                updateFrequency(0);
+                document.getElementById('freqSlider').value = 0;
+                stopAudioMotor();
+            }
+        }
+
+        function toggleRemote() {
+            isRemote = document.getElementById('remoteControlToggle').checked;
+            const plcStatus = document.getElementById('plcStatusText');
+            const invBadge = document.getElementById('invModeBadge');
+            const t = dict[currentLang];
+            if (isRemote) {
+                plcStatus.textContent = t.plcActive;
+                invBadge.textContent = t.remoteMode;
+            } else {
+                plcStatus.textContent = t.plcReady;
+                invBadge.textContent = t.localMode;
+            }
+        }
+
+        function toggleFan() {
+            isFanOn = !isFanOn;
+            const fanBtn = document.getElementById('fanBtn');
+            const fanLabel = document.getElementById('fanStatusLabel');
+            const fanIcon = document.getElementById('fanIconVisual');
+            const t = dict[currentLang];
+            if (isFanOn) {
+                fanBtn.className = "px-3 py-1 rounded-lg text-[11px] font-bold bg-purple-600/30 text-purple-300 border border-purple-500/50";
+                fanBtn.textContent = currentLang === 'fi' ? "PAKKO-OHJAUS ON" : "FORCED ON";
+                fanLabel.textContent = `${t.fanRun} (Pakko)`;
+                fanIcon.classList.add('fa-spin');
+            } else {
+                fanBtn.className = "px-3 py-1 rounded-lg text-[11px] font-bold bg-industrial-800 text-gray-400 border border-industrial-700";
+                fanBtn.textContent = currentLang === 'fi' ? "AUTOMAATTINEN" : "AUTOMATIC";
+                fanLabel.textContent = t.fanAuto;
+                if (currentFreq < 20) fanIcon.classList.remove('fa-spin');
+            }
+        }
+
+        function setInverterState(state) {
+            if (!isMainOn && state !== 'STOP') {
+                showNotification(currentLang === 'fi' ? "Kytke ensin pääkytkin Q1 päälle!" : "Turn on main switch Q1 first!");
+                return;
+            }
+            if (activeFault) {
+                showNotification(currentLang === 'fi' ? "Vika päällä! Kuittaa vika ennen käynnistystä." : "Active fault! Reset fault before starting.");
+                return;
+            }
+            inverterState = state;
+            
+            const runBtn = document.getElementById('runBtn');
+            const jogBtn = document.getElementById('jogBtn');
+            const stopBtn = document.getElementById('stopBtn');
+            const invBadge = document.getElementById('inverterStateBadge');
+
+            runBtn.className = "py-2.5 px-3 bg-industrial-800 text-gray-300 hover:bg-industrial-700 rounded-xl text-xs font-bold transition flex flex-col items-center gap-1 border border-industrial-700";
+            jogBtn.className = "py-2.5 px-3 bg-industrial-800 text-gray-300 hover:bg-industrial-700 rounded-xl text-xs font-bold transition flex flex-col items-center gap-1 border border-industrial-700";
+            stopBtn.className = "py-2.5 px-3 bg-industrial-800 text-gray-300 hover:bg-industrial-700 rounded-xl text-xs font-bold transition flex flex-col items-center gap-1 border border-industrial-700";
+
+            if (state === 'RUN') {
+                runBtn.className = "py-2.5 px-3 bg-emerald-600/30 text-emerald-400 border border-emerald-500/50 rounded-xl text-xs font-bold transition flex flex-col items-center gap-1 shadow-[0_0_10px_rgba(16,185,129,0.3)]";
+                invBadge.className = "inline-block mt-1 text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400";
+                invBadge.textContent = "KÄYNNISSÄ (RUN)";
+                if (currentFreq === 0) updateFrequency(50);
+            } else if (state === 'JOG') {
+                jogBtn.className = "py-2.5 px-3 bg-blue-600/30 text-blue-400 border border-blue-500/50 rounded-xl text-xs font-bold transition flex flex-col items-center gap-1 shadow-[0_0_10px_rgba(59,130,246,0.3)]";
+                invBadge.className = "inline-block mt-1 text-[10px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-400";
+                invBadge.textContent = "JOG-TILA (10 Hz)";
+                updateFrequency(10);
+            } else {
+                stopBtn.className = "py-2.5 px-3 bg-red-600/30 text-red-400 border border-red-500/50 rounded-xl text-xs font-bold transition flex flex-col items-center gap-1 shadow-[0_0_10px_rgba(239,68,68,0.3)]";
+                invBadge.className = "inline-block mt-1 text-[10px] px-2 py-0.5 rounded bg-industrial-800 text-gray-300";
+                invBadge.textContent = "PYSÄYTETTY (STOP)";
+                updateFrequency(0);
+                document.getElementById('freqSlider').value = 0;
+            }
+        }
+
+        function updateFrequency(val) {
+            currentFreq = parseFloat(val);
+            if (currentFreq > 0 && !isMainOn) return;
+            
+            document.getElementById('freqValue').textContent = currentFreq.toFixed(1) + " Hz";
+            document.getElementById('freqSlider').value = currentFreq;
+            
+            const rpm = Math.round((currentFreq / 50) * 1480);
+            document.getElementById('rpmValue').textContent = rpm + " RPM";
+            
+            const pct = (currentFreq / 50) * 100;
+            document.getElementById('rpmBar').style.width = Math.min(100, pct) + "%";
+
+            const screenVal = document.getElementById('panelScreenVal');
+            screenVal.textContent = currentFreq.toFixed(1) + " Hz / " + (inverterState === 'STOP' && currentFreq > 0 ? 'RUN' : inverterState);
+
+            const power = ((currentFreq / 50) * 2.2).toFixed(2);
+            document.getElementById('powerKw').textContent = power + " kW";
+
+            let baseTemp = 20.5 + (currentFreq / 8);
+            if (isFanOn || currentFreq > 35) {
+                document.getElementById('fanIconVisual').classList.add('fa-spin');
+                document.getElementById('fanStatusLabel').textContent = currentLang === 'fi' ? "Puhallin: Käynnissä (Auto)" : "Fan: Running (Auto)";
+            } else {
+                document.getElementById('fanIconVisual').classList.remove('fa-spin');
+                document.getElementById('fanStatusLabel').textContent = dict[currentLang].fanSeis;
+            }
+            document.getElementById('tempDisplay').textContent = Math.max(19, baseTemp).toFixed(1) + " °C";
+
+            // Update Audio pitch if running
+            if (audioEnabled && oscillator && isMainOn && currentFreq > 0) {
+                oscillator.frequency.setTargetAtTime(80 + currentFreq * 10, audioCtx.currentTime, 0.1);
+            }
+
+            // Update Telemetry Chart
+            telemetryChart.data.datasets[0].data.shift();
+            telemetryChart.data.datasets[0].data.push(currentFreq);
+            telemetryChart.data.datasets[1].data.shift();
+            telemetryChart.data.datasets[1].data.push((power * 2.1).toFixed(1));
+            telemetryChart.update('none');
+        }
+
+        function triggerFault(type) {
+            if (!isMainOn) {
+                showNotification(currentLang === 'fi' ? "Kytke ensin päävirta päälle." : "Turn on main power first.");
+                return;
+            }
+            activeFault = type;
+            setInverterState('STOP');
+            const banner = document.getElementById('componentStatusText');
+            if (type === 'overload') {
+                banner.textContent = currentLang === 'fi' ? "⚠️ VIKA F3001: Moottorin ylikuorma havaittu! Laukaisuvirja ylitetty." : "⚠️ FAULT F3001: Motor overload detected! Trip current exceeded.";
+            } else {
+                banner.textContent = currentLang === 'fi' ? "🔥 VIKA F0004: Kaapin ylilämpö (> 45°C)! Puhallin maksimiteholla." : "🔥 FAULT F0004: Cabinet overheat (> 45°C)! Fan at max power.";
+                document.getElementById('tempDisplay').textContent = "47.8 °C";
+            }
+            setTimeout(() => {
+                activeFault = null;
+                updateStatusBannerText();
+            }, 6000);
+        }
+
+        function toggleAudio() {
+            audioEnabled = !audioEnabled;
+            const btn = document.getElementById('audioBtn');
+            const icon = document.getElementById('audioIcon');
+            const t = dict[currentLang];
+            if (audioEnabled) {
+                btn.className = "px-3 py-2 text-xs font-medium rounded-lg bg-emerald-600/20 text-emerald-400 border border-emerald-500/40 transition flex items-center gap-2";
+                icon.className = "fa-solid fa-volume-high text-emerald-400";
+                document.getElementById('audioLabel').textContent = t.audioOn;
+                initAudio();
+            } else {
+                btn.className = "px-3 py-2 text-xs font-medium rounded-lg bg-industrial-800 text-gray-300 border border-industrial-700 transition flex items-center gap-2";
+                icon.className = "fa-solid fa-volume-xmark text-gray-400";
+                document.getElementById('audioLabel').textContent = t.audioOff;
+                stopAudioMotor();
+            }
+        }
+
+        function initAudio() {
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            } catch(e) {}
+        }
+
+        function startAudioMotor() {
+            if (!audioEnabled || !audioCtx) return;
+            try {
+                if (oscillator) stopAudioMotor();
+                oscillator = audioCtx.createOscillator();
+                gainNode = audioCtx.createGain();
+                oscillator.type = 'sawtooth';
+                oscillator.frequency.setValueAtTime(100, audioCtx.currentTime);
+                gainNode.gain.setValueAtTime(0.03, audioCtx.currentTime);
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                oscillator.start();
+            } catch(e) {}
+        }
+
+        function stopAudioMotor() {
+            try {
+                if (oscillator) {
+                    oscillator.stop();
+                    oscillator.disconnect();
+                    oscillator = null;
+                }
+            } catch(e) {}
+        }
+
+        async function sendAiQuery() {
+            const inputEl = document.getElementById('aiInput');
+            const query = inputEl.value.trim();
+            if (!query) return;
+
+            const chatLog = document.getElementById('aiChatLog');
+            chatLog.innerHTML += `<div class="text-gray-300 bg-industrial-900 p-2.5 rounded-lg border border-industrial-800"><strong>Käyttäjä:</strong> ${query}</div>`;
+            inputEl.value = '';
+            chatLog.scrollTop = chatLog.scrollHeight;
+
+            const loadingId = 'ai-load-' + Date.now();
+            chatLog.innerHTML += `<div id="${loadingId}" class="text-emerald-400 bg-emerald-500/10 p-2.5 rounded-lg border border-emerald-500/20 italic">Green Sense AI analysoi simulaation telemetriaa ja laskee asiantuntijavastausta...</div>`;
+            chatLog.scrollTop = chatLog.scrollHeight;
+
+            try {
+                const systemPrompt = "Olet Green Sense Engineeringin johtava sähkötekniikan tekoälyasiantuntija. Autat sähköinsinöörejä ja käyttäjiä kaapin (Siemens SINAMICS V20, Siemens LOGO! PLC, IP54 pikkukaappi) käytössä, energiatehokkuudessa ja vikojen ratkonnassa. Vastaa ystävällisesti, ammattimaisesti ja suomeksi tai englanniksi kysyjän kielen mukaan.";
+                const contextInfo = `Reaaliaikainen kaapin tila: Pääkytkin=${isMainOn ? 'Päällä' : 'Pois'}, Taajuus=${currentFreq}Hz, Tila=${inverterState}, Lämpötila=${document.getElementById('tempDisplay').textContent}, Aktiivinen vika=${activeFault || 'Ei vikaa'}.`;
+                
+                const payload = {
+                    contents: [{ parts: [{ text: `${contextInfo}\n\nKäyttäjän kysymys: ${query}` }] }],
+                    systemInstruction: { parts: [{ text: systemPrompt }] }
+                };
+
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=`;
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                const aiText = result.candidates?.[0]?.content?.parts?.[0]?.text || "Pahoittelut, en saanut yhteyttä Gemini-palveluun tällä hetkellä.";
+                
+                document.getElementById(loadingId).remove();
+                chatLog.innerHTML += `<div class="text-emerald-400/90 bg-emerald-500/10 p-2.5 rounded-lg border border-emerald-500/20"><strong>Green Sense AI:</strong> ${aiText}</div>`;
+            } catch (err) {
+                document.getElementById(loadingId).remove();
+                chatLog.innerHTML += `<div class="text-red-400 bg-red-500/10 p-2.5 rounded-lg border border-red-500/20"><strong>Green Sense AI:</strong> Virhe yhteydessä tekoälypalveluun.</div>`;
+            }
+            chatLog.scrollTop = chatLog.scrollHeight;
+        }
+
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function showNotification(msg) {
+            const banner = document.getElementById('componentStatusText');
+            banner.textContent = "⚠️ " + msg;
+            setTimeout(() => {
+                updateStatusBannerText();
+            }, 4000);
+        }
+
+        function handleOrderSubmit(e) {
+            e.preventDefault();
+            closeModal('contactModal');
+            showNotification(currentLang === 'fi' ? "Tarjouspyyntö tallennettu onnistuneesti! Green Sense Engineering lähettää vahvistuksen sähköpostiisi." : "Quote request saved successfully! Green Sense Engineering will send confirmation to your email.");
+        }
+    </script>
+
+</body>
+</html>
